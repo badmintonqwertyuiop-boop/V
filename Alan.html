@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>⚡ 魔方 · 天龍八部 · B站搜尋 ⚡</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { 
+            min-height: 100vh; 
+            font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; 
+            transition: all 0.3s; 
+            padding-bottom: 30px;
+        }
+        body.cube-mode { background: linear-gradient(135deg, #0a0a0a, #1a1a2e, #16213e, #0f3460); color: white; }
+        body.dragon-mode { background: linear-gradient(135deg, #1a0a00, #2d1a0a, #1a0a00); color: #e8d8b0; }
+        body.light-mode { background: linear-gradient(135deg, #f5f7fa, #e4e8f0); color: #1a1a2e; }
+        body.light-mode .cube-main, body.light-mode .bilibili-section,
+        body.light-mode .dragon-main, body.light-mode .bilibili-section-dragon { background: rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.1); }
+        body.lock-mode .btn, body.lock-mode .top-btn, body.lock-mode .cube3d,
+        body.lock-mode .character-card, body.lock-mode .video-container iframe,
+        body.lock-mode .face, body.lock-mode .color-option { pointer-events: none; }
+        
+        .top-bar { 
+            position: fixed; top: 15px; left: 15px; right: 15px; z-index: 100; 
+            display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; 
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(15px); 
+            padding: 8px 16px; border-radius: 40px; border: 1px solid rgba(255,255,255,0.2);
+        }
+        .mode-group, .feature-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .top-btn { 
+            padding: 8px 16px; font-size: 0.8rem; font-weight: bold; border: none; 
+            border-radius: 30px; cursor: pointer; transition: 0.2s;
+        }
+        .mode-cube { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .mode-dragon { background: linear-gradient(135deg, #8B4513, #D2691E); color: #ffd700; }
+        .feature-btn { background: #2c3e50; color: white; }
+        .lock-btn { background: #e74c3c; color: white; }
+        .light-btn { background: #f39c12; color: white; }
+        
+        .lock-overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 200; 
+            display: none; justify-content: center; align-items: center; flex-direction: column; gap: 20px;
+        }
+        .lock-overlay p { font-size: 1.5rem; color: white; }
+        .unlock-btn { padding: 15px 40px; font-size: 1.2rem; background: #2ed573; border: none; border-radius: 50px; color: white; font-weight: bold; cursor: pointer; }
+        
+        .container { position: relative; z-index: 10; max-width: 1200px; margin: 0 auto; padding: 100px 16px 40px; }
+        .mode-content { display: none; }
+        .mode-content.active { display: block; }
+        
+        .cube-layout { display: flex; flex-wrap: wrap; gap: 20px; }
+        .cube-main { flex: 2; min-width: 300px; background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .cube3d { width: 260px; height: 260px; margin: 0 auto; position: relative; transform-style: preserve-3d; cursor: grab; }
+        .cube3d:active { cursor: grabbing; }
+        .face { 
+            position: absolute; width: 260px; height: 260px; background: #333; border: 2px solid #fff; 
+            display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; 
+            cursor: pointer; transition: 0.1s; border-radius: 8px;
+        }
+        .face:hover { filter: brightness(1.05); }
+        .front { transform: translateZ(130px); background: #ff4757; }
+        .back { transform: rotateY(180deg) translateZ(130px); background: #ffa502; }
+        .right { transform: rotateY(90deg) translateZ(130px); background: #2ed573; }
+        .left { transform: rotateY(-90deg) translateZ(130px); background: #1e90ff; }
+        .top { transform: rotateX(90deg) translateZ(130px); background: #ffffff; }
+        .bottom { transform: rotateX(-90deg) translateZ(130px); background: #ff6b81; }
+        
+        .control-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0; }
+        .btn { 
+            background: linear-gradient(135deg, #667eea, #764ba2); border: none; 
+            padding: 10px 18px; font-weight: bold; color: white; border-radius: 30px; 
+            cursor: pointer; font-size: 0.9rem;
+        }
+        .timer-display { 
+            font-size: 3rem; font-family: monospace; text-align: center; 
+            background: rgba(0,0,0,0.5); padding: 15px; border-radius: 20px; margin: 15px 0; 
+        }
+        .scramble-text { font-family: monospace; font-size: 1rem; text-align: center; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 15px; word-break: break-all; }
+        .stats { display: flex; justify-content: center; gap: 15px; margin: 15px 0; flex-wrap: wrap; }
+        .stat-card { background: rgba(0,0,0,0.4); padding: 8px 15px; border-radius: 15px; text-align: center; font-size: 0.9rem; }
+        .chart-container { margin-top: 20px; padding: 15px; background: rgba(0,0,0,0.3); border-radius: 15px; }
+        canvas { max-width: 100%; background: rgba(255,255,255,0.05); border-radius: 10px; height: auto; }
+        
+        .bilibili-section { flex: 1; min-width: 280px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-input { flex: 1; padding: 12px; border-radius: 30px; border: none; background: rgba(255,255,255,0.2); color: white; font-size: 1rem; outline: none; }
+        .search-input::placeholder { color: rgba(255,255,255,0.6); }
+        .search-btn { background: #ff6b6b; border: none; padding: 12px 20px; border-radius: 30px; color: white; font-weight: bold; cursor: pointer; }
+        .video-list { max-height: 400px; overflow-y: auto; }
+        .video-item { display: flex; gap: 12px; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 15px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+        .video-item:active { transform: scale(0.98); background: rgba(255,255,255,0.2); }
+        .video-info { flex: 1; }
+        .video-title { font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; }
+        .video-author { font-size: 0.7rem; opacity: 0.7; }
+        .video-player { margin-top: 20px; }
+        .video-player iframe { width: 100%; height: 220px; border-radius: 15px; }
+        .loading { text-align: center; padding: 20px; color: #ffd700; }
+        
+        .color-picker-panel { display: flex; gap: 12px; justify-content: center; margin: 15px 0; flex-wrap: wrap; }
+        .color-option { width: 44px; height: 44px; border-radius: 50%; cursor: pointer; border: 2px solid white; transition: 0.1s; }
+        
+        .dragon-layout { display: flex; flex-wrap: wrap; gap: 20px; }
+        .dragon-main { flex: 2; min-width: 280px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .dragon-main h2 { color: #ffd700; border-left: 4px solid #ffd700; padding-left: 12px; margin: 20px 0 12px; font-size: 1.2rem; }
+        .character-grid { display: flex; flex-wrap: wrap; gap: 15px; margin: 15px 0; }
+        .character-card { 
+            flex: 1; min-width: 100px; background: rgba(0,0,0,0.4); border-radius: 20px; 
+            padding: 12px; text-align: center; border: 1px solid rgba(218,165,32,0.3); 
+            cursor: pointer; transition: 0.2s;
+        }
+        .character-card:active { transform: scale(0.97); }
+        .ranking-list { list-style: none; }
+        .ranking-list li { padding: 6px 0; border-bottom: 1px solid rgba(218,165,32,0.2); font-size: 0.9rem; }
+        .quote-text { font-style: italic; font-size: 1rem; background: rgba(0,0,0,0.4); padding: 12px; border-radius: 15px; margin: 15px 0; }
+        .map-container { background: rgba(0,0,0,0.3); border-radius: 15px; padding: 12px; margin: 15px 0; }
+        .map-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .map-location { background: rgba(218,165,32,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; }
+        .relation-chart { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 15px 0; }
+        .relation-node { background: rgba(0,0,0,0.4); border-radius: 12px; padding: 6px 12px; text-align: center; font-size: 0.8rem; }
+        .luck-btn { background: linear-gradient(135deg, #ffd700, #ff8c00); border: none; padding: 10px 20px; font-weight: bold; border-radius: 40px; cursor: pointer; margin: 10px 0; }
+        .luck-result { margin-top: 10px; font-size: 1rem; }
+        .bilibili-section-dragon { flex: 1; min-width: 280px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .bilibili-section-dragon .search-input { background: rgba(255,255,255,0.15); }
+        
+        @media (max-width: 800px) {
+            .cube3d { width: 200px; height: 200px; }
+            .face { width: 200px; height: 200px; }
+            .front, .back, .right, .left, .top, .bottom { transform: translateZ(100px); }
+            .back { transform: rotateY(180deg) translateZ(100px); }
+            .right { transform: rotateY(90deg) translateZ(100px); }
+            .left { transform: rotateY(-90deg) translateZ(100px); }
+            .top { transform: rotateX(90deg) translateZ(100px); }
+            .bottom { transform: rotateX(-90deg) translateZ(100px); }
+            .timer-display { font-size: 2rem; }
+            .top-btn { padding: 6px 12px; font-size: 0.7rem; }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body class="cube-mode">
+
+<div class="lock-overlay" id="lockOverlay">
+    <p>🔒 鎖定模式</p>
+    <button class="unlock-btn" id="unlockBtn">點擊解鎖</button>
+</div>
+
+<div class="top-bar">
+    <div class="mode-group">
+        <button class="top-btn mode-cube" id="cubeModeBtn">🧩 魔方</button>
+        <button class="top-btn mode-dragon" id="dragonModeBtn">🐉 天龍八部</button>
+    </div>
+    <div class="feature-group">
+        <button class="top-btn feature-btn" id="lightModeBtn">🌙 主題</button>
+        <button class="top-btn lock-btn" id="lockModeBtn">🔒 鎖定</button>
+    </div>
+</div>
+
+<!-- 魔方模式 -->
+<div class="mode-content active" id="cubeContent">
+    <div class="container">
+        <div class="cube-layout">
+            <div class="cube-main">
+                <div style="text-align:center;">
+                    <div class="cube3d" id="rubikCube">
+                        <div class="face front">⬜</div>
+                        <div class="face back">🟧</div>
+                        <div class="face right">🟩</div>
+                        <div class="face left">🟦</div>
+                        <div class="face top">🟥</div>
+                        <div class="face bottom">🟨</div>
+                    </div>
+                </div>
+                <div class="color-picker-panel">
+                    <div class="color-option" style="background:#ff4757"></div>
+                    <div class="color-option" style="background:#ffa502"></div>
+                    <div class="color-option" style="background:#2ed573"></div>
+                    <div class="color-option" style="background:#1e90ff"></div>
+                    <div class="color-option" style="background:#ffffff"></div>
+                    <div class="color-option" style="background:#ff6b81"></div>
+                </div>
+                <div class="control-buttons">
+                    <button class="btn" id="scrambleBtn">🎲 隨機打亂</button>
+                    <button class="btn" id="resetViewBtn">🔄 重置視角</button>
+                </div>
+                <div class="timer-display" id="timerDisplay">00:00.00</div>
+                <div class="scramble-text" id="scrambleFormula">R U R' U'</div>
+                <div class="stats">
+                    <div class="stat-card">📊 當前: <span id="currentTime">0.00</span>s</div>
+                    <div class="stat-card">🏆 最佳: <span id="bestTime">--</span>s</div>
+                    <div class="stat-card">📈 Ao5: <span id="ao5">--</span>s</div>
+                </div>
+                <div class="control-buttons">
+                    <button class="btn" id="startTimerBtn">▶ 開始</button>
+                    <button class="btn" id="stopTimerBtn">⏸ 停止</button>
+                    <button class="btn" id="resetTimerBtn">🔄 歸零</button>
+                </div>
+                <p style="text-align:center; margin-top:10px; opacity:0.7;">👆 點擊開始/停止計時</p>
+                <div class="chart-container">
+                    <canvas id="timeChart" width="400" height="150"></canvas>
+                    <p style="text-align:center; font-size:0.7rem;">📊 最近成績趨勢</p>
+                </div>
+            </div>
+            
+            <div class="bilibili-section">
+                <h3>🎬 B站影片搜尋</h3>
+                <div class="search-box">
+                    <input type="text" class="search-input" id="searchInputCube" placeholder="輸入關鍵字，如：魔方教學" value="魔方教學">
+                    <button class="search-btn" id="searchBtnCube">🔍 搜尋</button>
+                </div>
+                <div class="video-list" id="videoListCube"><div class="loading">點擊搜尋找影片～</div></div>
+                <div class="video-player" id="videoPlayerCube"><iframe src="https://player.bilibili.com/player.html?bvid=BV1GJ411x7h7&page=1&high_quality=1&autoplay=0" allowfullscreen></iframe></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 天龍八部模式 -->
+<div class="mode-content" id="dragonContent">
+    <div class="container">
+        <div class="dragon-layout">
+            <div class="dragon-main">
+                <h1 style="text-align:center; font-size:1.8rem; color:#ffd700;">🐉 天龍八部</h1>
+                <p style="text-align:center; opacity:0.8;">金庸 · 武俠巔峰</p>
+                <h2>👥 三大主角</h2>
+                <div class="character-grid">
+                    <div class="character-card" data-char="qiaofeng"><h3>🏹 喬峰</h3><p>丐幫幫主</p></div>
+                    <div class="character-card" data-char="duanyu"><h3>🌸 段譽</h3><p>大理世子</p></div>
+                    <div class="character-card" data-char="xuzhu"><h3>🙏 虛竹</h3><p>靈鷲宮主</p></div>
+                </div>
+                <h2>🗺️ 江湖地圖</h2>
+                <div class="map-container"><div class="map-row">
+                    <span class="map-location">🏔️ 少室山</span><span class="map-location">🏯 大理</span><span class="map-location">🏰 雁門關</span>
+                    <span class="map-location">⛩️ 靈鷲宮</span><span class="map-location">🌊 太湖</span><span class="map-location">🏛️ 丐幫總舵</span>
+                    <span class="map-location">🌸 曼陀山莊</span><span class="map-location">⚔️ 聚賢莊</span>
+                </div></div>
+                <h2>⚔️ 角色關係</h2>
+                <div class="relation-chart">
+                    <div class="relation-node">喬峰❤️阿朱</div><div class="relation-node">段譽❤️王語嫣</div>
+                    <div class="relation-node">虛竹❤️夢姑</div><div class="relation-node">喬峰🤝段譽</div>
+                    <div class="relation-node">喬峰🤝虛竹</div><div class="relation-node">段譽🤝虛竹</div>
+                </div>
+                <h2>🎲 隨機武功</h2>
+                <button class="luck-btn" id="luckBtn">✨ 抽武功 ✨</button>
+                <div class="luck-result" id="luckResult">點擊抽籤</div>
+                <h2>📖 章節列表</h2>
+                <div id="chapterList" style="max-height:250px; overflow-y:auto; background:rgba(0,0,0,0.3); border-radius:15px; padding:10px;"></div>
+                <h2>🏆 武功排行榜</h2>
+                <ul class="ranking-list"><li>🥇 六脈神劍</li><li>🥈 降龍十八掌</li><li>🥉 北冥神功</li><li>4️⃣ 天山折梅手</li><li>5️⃣ 斗轉星移</li></ul>
+                <h2>💬 經典語錄</h2>
+                <div class="quote-text" id="dragonQuote">「阿朱就是阿朱，四海列國，千秋萬載，就只一個阿朱。」</div>
+            </div>
+            
+            <div class="bilibili-section-dragon">
+                <h3>🎬 B站影片搜尋</h3>
+                <div class="search-box">
+                    <input type="text" class="search-input" id="searchInputDragon" placeholder="輸入關鍵字，如：天龍八部" value="天龍八部">
+                    <button class="search-btn" id="searchBtnDragon">🔍 搜尋</button>
+                </div>
+                <div class="video-list" id="videoListDragon"><div class="loading">點擊搜尋找影片～</div></div>
+                <div class="video-player" id="videoPlayerDragon"><iframe src="https://player.bilibili.com/player.html?bvid=BV1jx411c7Fv&page=1&high_quality=1&autoplay=0" allowfullscreen></iframe></div>
+                <h3 style="margin-top:20px;">📖 小說資訊</h3>
+                <ul class="ranking-list"><li>📝 金庸</li><li>📅 1963-1966</li><li>🏛️ 北宋哲宗</li><li>🎭 眾生皆苦</li></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // 模式切換
+        const cubeContent = document.getElementById('cubeContent');
+        const dragonContent = document.getElementById('dragonContent');
+        const body = document.body;
+        document.getElementById('cubeModeBtn').onclick = () => {
+            cubeContent.classList.add('active');
+            dragonContent.classList.remove('active');
+            body.classList.remove('dragon-mode');
+            body.classList.add('cube-mode');
+        };
+        document.getElementById('dragonModeBtn').onclick = () => {
+            dragonContent.classList.add('active');
+            cubeContent.classList.remove('active');
+            body.classList.remove('cube-mode');
+            body.classList.add('dragon-mode');
+        };
+        
+        // 主題切換
+        let isLight = false;
+        document.getElementById('lightModeBtn').onclick = () => {
+            isLight = !isLight;
+            if(isLight) body.classList.add('light-mode');
+            else body.classList.remove('light-mode');
+        };
+        
+        // 鎖定模式
+        const lockOverlay = document.getElementById('lockOverlay');
+        document.getElementById('lockModeBtn').onclick = () => { body.classList.add('lock-mode'); lockOverlay.style.display = 'flex'; };
+        document.getElementById('unlockBtn').onclick = () => { body.classList.remove('lock-mode'); lockOverlay.style.display = 'none'; };
+        
+        // B站搜尋
+        const videoDatabase = {
+            cube: [
+                { title: '【魔方教學】三階魔方零基礎還原教程', bvid: 'BV1GJ411x7h7', author: '魔方教學頻道' },
+                { title: 'CFOP完整教學｜從入門到20秒', bvid: 'BV1t4411N7fG', author: '魔方高手' },
+                { title: '魔方提速秘訣｜F2L技巧全解析', bvid: 'BV1xx411c7iH', author: 'CubeMaster' },
+                { title: '三階魔方世界紀錄精華', bvid: 'BV1Wv411B7xJ', author: '魔方賽事' },
+                { title: '金字塔魔方教學', bvid: 'BV1b4411Y7zK', author: '趣味魔方' }
+            ],
+            dragon: [
+                { title: '【天龍八部】97版經典回顧', bvid: 'BV1jx411c7Fv', author: '武俠經典' },
+                { title: '喬峰精彩打戲｜降龍十八掌', bvid: 'BV1ps411j7dN', author: '武俠剪輯' },
+                { title: '天龍八部人物分析｜喬峰篇', bvid: 'BV1Ss411j7bK', author: '金庸講堂' },
+                { title: '段譽六脈神劍名場面', bvid: 'BV1Ex411c7Qn', author: '武俠回憶' },
+                { title: '虛竹奇遇記｜靈鷲宮主之路', bvid: 'BV1Jt411H7cR', author: '金庸解析' }
+            ]
+        };
+        
+        function searchVideos(keyword, mode) {
+            const isCube = keyword.includes('魔') || keyword.includes('方') || keyword.includes('cube') || keyword.includes('CFOP');
+            const isDragon = keyword.includes('天龍') || keyword.includes('龍') || keyword.includes('喬峰') || keyword.includes('金庸');
+            let videos = [];
+            if(isCube) videos = videoDatabase.cube;
+            else if(isDragon) videos = videoDatabase.dragon;
+            else videos = videoDatabase.cube;
+            
+            const videoListDiv = mode === 'cube' ? document.getElementById('videoListCube') : document.getElementById('videoListDragon');
+            const playerDiv = mode === 'cube' ? document.getElementById('videoPlayerCube') : document.getElementById('videoPlayerDragon');
+            
+            videoListDiv.innerHTML = '';
+            videos.forEach(video => {
+                const item = document.createElement('div');
+                item.className = 'video-item';
+                item.innerHTML = `<div class="video-info"><div class="video-title">📹 ${video.title}</div><div class="video-author">👤 ${video.author}</div></div>`;
+                item.onclick = () => {
+                    playerDiv.innerHTML = `<iframe src="https://player.bilibili.com/player.html?bvid=${video.bvid}&page=1&high_quality=1&autoplay=1" allowfullscreen></iframe>`;
+                    playerDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                };
+                videoListDiv.appendChild(item);
+            });
+        }
+        
+        document.getElementById('searchBtnCube').onclick = () => {
+            const kw = document.getElementById('searchInputCube').value;
+            searchVideos(kw, 'cube');
+        };
+        document.getElementById('searchBtnDragon').onclick = () => {
+            const kw = document.getElementById('searchInputDragon').value;
+            searchVideos(kw, 'dragon');
+        };
+        
+        // 3D魔方
+        const cube = document.getElementById('rubikCube');
+        let drag = false, sx, sy, rx = 25, ry = 35;
+        cube.addEventListener('touchstart', (e) => { e.preventDefault(); drag = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; });
+        cube.addEventListener('touchmove', (e) => { if(!drag) return; e.preventDefault(); ry += (e.touches[0].clientX - sx) * 0.5; rx -= (e.touches[0].clientY - sy) * 0.5; cube.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; sx = e.touches[0].clientX; sy = e.touches[0].clientY; });
+        cube.addEventListener('touchend', () => { drag = false; });
+        cube.addEventListener('mousedown', (e) => { drag = true; sx = e.clientX; sy = e.clientY; });
+        window.addEventListener('mousemove', (e) => { if(!drag) return; ry += (e.clientX - sx)*0.5; rx -= (e.clientY - sy)*0.5; cube.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; sx = e.clientX; sy = e.clientY; });
+        window.addEventListener('mouseup', () => { drag = false; });
+        cube.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+        document.getElementById('resetViewBtn').onclick = () => { rx = 25; ry = 35; cube.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; };
+        
+        // 自訂顏色
+        let selectedFace = null;
+        document.querySelectorAll('.face').forEach(f => {
+            f.onclick = (e) => { e.stopPropagation(); selectedFace = f; alert('點擊顏色方塊'); };
+        });
+        document.querySelectorAll('.color-option').forEach(opt => {
+            opt.onclick = () => { if(selectedFace) { selectedFace.style.backgroundColor = opt.style.backgroundColor; selectedFace = null; } };
+        });
+        
+        // 計時器
+        let timerInt = null, timerRun = false, elapsed = 0;
+        let best = localStorage.getItem('bestTime') ? parseFloat(localStorage.getItem('bestTime')) : Infinity;
+        let times = JSON.parse(localStorage.getItem('timesList')) || [];
+        let chartIns = null;
+        function fmt(ms) { let s = Math.floor(ms/1000); let c = Math.floor((ms%1000)/10); return `${s}.${c.toString().padStart(2,'0')}`; }
+        function updateTimer() { document.getElementById('timerDisplay').textContent = fmt(elapsed); document.getElementById('currentTime').textContent = (elapsed/1000).toFixed(2); }
+        function updateChartJs() {
+            let ctx = document.getElementById('timeChart').getContext('2d');
+            if(chartIns) chartIns.destroy();
+            let data = times.slice(0,12).reverse();
+            if(typeof Chart !== 'undefined') {
+                chartIns = new Chart(ctx, { type: 'line', data: { labels: data.map((_,i)=>i+1), datasets: [{ label: '秒數', data: data, borderColor: '#feca57', backgroundColor: 'rgba(254,202,87,0.1)', fill: true, tension: 0.3 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#fff' } } } } });
+            }
+        }
+        function saveTime(sec) {
+            if(sec <= 0) return;
+            times.unshift(sec);
+            if(times.length > 12) times.pop();
+            localStorage.setItem('timesList', JSON.stringify(times));
+            if(sec < best) { best = sec; localStorage.setItem('bestTime', best); }
+            document.getElementById('bestTime').textContent = best.toFixed(2);
+            if(times.length >= 5) { let a5 = times.slice(0,5); a5.sort((a,b)=>a-b); let ao5 = (a5[1]+a5[2]+a5[3])/3; document.getElementById('ao5').textContent = ao5.toFixed(2); }
+            updateChartJs();
+        }
+        document.getElementById('startTimerBtn').onclick = () => { if(timerRun) return; timerRun = true; let start = Date.now() - elapsed; timerInt = setInterval(() => { elapsed = Date.now() - start; updateTimer(); }, 10); };
+        document.getElementById('stopTimerBtn').onclick = () => { if(timerInt) clearInterval(timerInt); if(timerRun) saveTime(elapsed/1000); timerRun = false; };
+        document.getElementById('resetTimerBtn').onclick = () => { if(timerInt) clearInterval(timerInt); timerRun = false; elapsed = 0; updateTimer(); };
+        
+        // 打亂公式
+        const moves = ['R', "R'", 'R2', 'U', "U'", 'U2', 'F', "F'", 'F2', 'L', "L'", 'L2', 'B', "B'", 'B2', 'D', "D'", 'D2'];
+        document.getElementById('scrambleBtn').onclick = () => { let s = []; for(let i=0;i<20;i++) s.push(moves[Math.floor(Math.random()*moves.length)]); document.getElementById('scrambleFormula').textContent = s.join(' · '); };
+        let initS = []; for(let i=0;i<20;i++) initS.push(moves[Math.floor(Math.random()*moves.length)]);
+        document.getElementById('scrambleFormula').textContent = initS.join(' · ');
+        if(best !== Infinity) document.getElementById('bestTime').textContent = best.toFixed(2);
+        
+        // 章節列表
+        const chaps = [];
+        for(let i=1;i<=50;i++) { let title = `第${i}章`; if(i===1) title += ' 青衫磊落險峰行'; else if(i===2) title += ' 武痴百勝刀'; else if(i===50) title += ' 教單于折箭，奮英雄怒'; else title += ' ○○○'; chaps.push(title); }
+        const chapDiv = document.getElementById('chapterList');
+        chaps.forEach((ch) => { let d = document.createElement('div'); d.textContent = ch; d.style.padding = '5px 0'; d.style.borderBottom = '1px solid rgba(218,165,32,0.2)'; d.style.cursor = 'pointer'; d.onclick = () => alert(`📖 ${ch}`); chapDiv.appendChild(d); });
+        
+        // 隨機武功
+        const skills = ['降龍十八掌', '六脈神劍', '北冥神功', '天山折梅手', '凌波微步', '斗轉星移', '一陽指', '打狗棒法', '易筋經', '小無相功'];
+        document.getElementById('luckBtn').onclick = () => { let s = skills[Math.floor(Math.random()*skills.length)]; document.getElementById('luckResult').innerHTML = `✨ 抽到：<strong style="color:#ffd700">${s}</strong> ✨`; };
+        
+        // 角色切換
+        const cards = document.querySelectorAll('.character-card');
+        const dragonTitle = document.querySelector('#dragonContent h1');
+        const dragonQuote = document.getElementById('dragonQuote');
+        const charMap = {
+            qiaofeng: { title: '🐉 天龍八部 · 喬峰篇', quote: '「我喬峰要走，你們誰也攔不住！」' },
+            duanyu: { title: '🌸 天龍八部 · 段譽篇', quote: '「人生如夢，一樽還酹江月。」' },
+            xuzhu: { title: '🙏 天龍八部 · 虛竹篇', quote: '「小僧虛竹，少林寺弟子。」' }
+        };
+        cards.forEach(card => {
+            card.onclick = () => {
+                const char = card.getAttribute('data-char');
+                if(char && charMap[char]) {
+                    dragonTitle.innerHTML = charMap[char].title;
+                    dragonQuote.innerHTML = charMap[char].quote;
+                }
+            };
+        });
+        
+        // 語錄輪播
+        const quotes = ["阿朱就是阿朱，四海列國，千秋萬載，就只一個阿朱。","我喬峰要走，你們誰也攔不住！","人生在世，去若朝露。","無人不冤，有情皆孽。","紅顏彈指老，剎那芳華。"];
+        let qIdx = 0;
+        setInterval(() => { if(dragonContent.classList.contains('active')) { qIdx = (qIdx+1)%quotes.length; dragonQuote.style.opacity = '0'; setTimeout(() => { dragonQuote.innerHTML = `「${quotes[qIdx]}」`; dragonQuote.style.opacity = '1'; }, 300); } }, 6000);
+        
+        // 預設搜尋
+        setTimeout(() => { searchVideos('魔方教學', 'cube'); searchVideos('天龍八部', 'dragon'); }, 500);
+    })();
+</script>
+</body>
+</html>
